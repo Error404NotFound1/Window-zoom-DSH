@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Interface zoom",
+    "description": "Scales all in-page DSH content with Cmd+↑/Cmd+↓ (Ctrl+↑/Ctrl+↓ on Windows and Linux) in preset steps from 50% to 200%, like browser or display zoom. Cmd+0/Ctrl+0 resets to 100%, and a brief on-screen indicator shows the current level. Page-rendered dialogs, menus, and overlays scale too. Page-level zoom cannot affect OS-native surfaces (the window title bar, native menus, and file dialogs) or content hosted in separate web views; CSS viewport units and media queries still follow the physical window size, so some responsive layouts may differ from native zoom. Zoom is keyboard-only; the shortcuts are fixed (not remappable) and reserved application-wide, including text fields."
+  }
+}
