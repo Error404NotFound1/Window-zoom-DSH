@@ -36,6 +36,10 @@ All in-page DSH content is scaled proportionally, including page-rendered dialog
 
 页面内的所有 DSH 内容会等比缩放，包括页面内渲染的对话框、菜单、浮层，以及停靠在侧边的插件面板。快捷键在应用内全局生效，输入框获得焦点时也可使用；因此 `Cmd+↑`/`Cmd+↓` 会优先于输入框内的光标移动。
 
+When zoom makes the effective viewport too narrow, DSH may temporarily collapse its right sidebar (for example, the `dsh-context` panel). The plugin remembers that the sidebar was open and restores it automatically once the effective viewport is wide enough again.
+
+当缩放导致有效视口过窄时，DSH 可能临时收起右侧栏（例如 `dsh-context` 面板）。插件会记住侧栏原本处于打开状态，并在有效视口重新变宽后自动恢复。
+
 ## Limitations / 限制
 
 This is page-level CSS zoom, not native browser or display zoom. It does not affect OS-native UI (the window title bar, native menus, and file dialogs) or content hosted in separate web views. CSS viewport units (`vw`, `vh`, `dvh`) and CSS media queries still use the physical window size, so some responsive or viewport-sized components may not reflow exactly as they would under native zoom. In a browser-hosted DSH Web UI, browser-reserved zoom shortcuts (such as Cmd/Ctrl+0) may take precedence; the DSH desktop app is the primary target.

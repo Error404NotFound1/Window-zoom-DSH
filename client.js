@@ -193,7 +193,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function createEngine() {
+    function createEngine(getSidebarRight) {
       let percent = readStoredPercent();
       let scale = percent / 100;
       let disposed = false;
@@ -204,6 +204,9 @@ window.__ModuleLoader__.load({
       let shimsInstalled = false;
       let shimRestorers = [];
       let readyListener = null;
+      let rightbarWasOpen = false;
+      let rightbarAutoClosed = false;
+      let rightbarTimer = null;
 
       function notifyResize() {
         window.dispatchEvent(new Event('resize'));
@@ -441,6 +444,63 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function getLeftSidebarWidth() {
+        const bottom = document.querySelector('[data-shell-bottom]');
+        const frame = bottom && bottom.parentElement;
+        if (!frame) return 0;
+        const columns = window.getComputedStyle(frame).gridTemplateColumns;
+        const first = Number.parseFloat(String(columns).split(' ')[0]);
+        return Number.isFinite(first) ? first : 0;
+      }
+
+      function rightbarFits() {
+        return window.innerWidth - getLeftSidebarWidth() - 400 >= 300;
+      }
+
+      function rememberRightbarState(sidebarRight) {
+        if (!sidebarRight) return;
+        if (sidebarRight.isExpanded()) {
+          rightbarWasOpen = true;
+          rightbarAutoClosed = false;
+        } else if (!rightbarAutoClosed) {
+          rightbarWasOpen = false;
+        }
+      }
+
+      function restoreRightbar(sidebarRight) {
+        if (!sidebarRight || sidebarRight.isExpanded() || !rightbarWasOpen || !rightbarFits()) return;
+        const active = document.activeElement;
+        try {
+          sidebarRight.toggleExpanded();
+        } catch {
+          return;
+        }
+        rightbarAutoClosed = false;
+        if (active && active !== document.body && typeof active.focus === 'function') {
+          window.setTimeout(() => {
+            if (active.isConnected) active.focus({ preventScroll: true });
+          }, 0);
+        }
+      }
+
+      function scheduleRightbarRestore() {
+        if (rightbarTimer !== null) window.clearTimeout(rightbarTimer);
+        let attempts = 0;
+        const check = () => {
+          rightbarTimer = null;
+          if (disposed) return;
+          const sidebarRight = getSidebarRight && getSidebarRight();
+          if (!sidebarRight) return;
+          if (!sidebarRight.isExpanded() && rightbarWasOpen) rightbarAutoClosed = true;
+          restoreRightbar(sidebarRight);
+          attempts += 1;
+          if (attempts < 2) {
+            rightbarTimer = window.setTimeout(check, 300);
+          }
+        };
+        rightbarTimer = window.setTimeout(check, 180);
+      }
+
       function setPercent(next, kind) {
         const normalized = snapToPreset(next);
         const previous = percent;
@@ -453,6 +513,8 @@ window.__ModuleLoader__.load({
             limit: kind === 'increase' ? 'max' : kind === 'decrease' ? 'min' : null,
           };
         }
+        const sidebarRight = getSidebarRight && getSidebarRight();
+        rememberRightbarState(sidebarRight);
         percent = normalized;
         scale = percent / 100;
         if (percent === 100) {
@@ -464,6 +526,7 @@ window.__ModuleLoader__.load({
         }
         storePercent(percent);
         notifyResize();
+        scheduleRightbarRestore();
         return { percent, previous, changed: true, kind, limit: null };
       }
 
@@ -486,6 +549,10 @@ window.__ModuleLoader__.load({
         if (readyListener) {
           document.removeEventListener('DOMContentLoaded', readyListener);
           readyListener = null;
+        }
+        if (rightbarTimer !== null) {
+          window.clearTimeout(rightbarTimer);
+          rightbarTimer = null;
         }
         const wasZoomed = percent !== 100;
         if (body && bodyMounted) {
@@ -517,6 +584,7 @@ window.__ModuleLoader__.load({
     return {
       apply(ctx) {
         let engine = null;
+        let sidebarRight = null;
         let platform = detectPlatform();
         const statusStore = createStatusStore();
 
@@ -543,8 +611,15 @@ window.__ModuleLoader__.load({
           runCommand(command);
         }
 
+        ctx.inject(['sidebarRight'], (sidebarScope) => {
+          sidebarRight = sidebarScope.sidebarRight;
+          sidebarScope.effect(() => () => {
+            sidebarRight = null;
+          }, 'window-zoom: sidebar right');
+        });
+
         ctx.effect(() => {
-          engine = createEngine();
+          engine = createEngine(() => sidebarRight);
           engine.install();
           return () => {
             if (engine) engine.dispose();
